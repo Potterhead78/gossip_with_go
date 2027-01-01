@@ -3,16 +3,12 @@ package handler
 import (
 	"net/http"
 	"time"
-
-	"naveena/gossip_with_go/internal/model"
 )
 
 type credentials struct {
 	Username string
 	Password string
 }
-
-type session struct{}
 
 func (a *API) register(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -44,7 +40,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cookie := http.Cookie{
-		Name:     "exampleCookie",
+		Name:     cookieName,
 		Value:    token,
 		Path:     "/",
 		MaxAge:   int(time.Until(expires).Seconds()),
@@ -58,19 +54,16 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) logout(w http.ResponseWriter, r *http.Request) {
-	fields, ok := r.Context().Value(session{}).(model.UserSession)
-	if !ok {
-		fields = model.UserSession{}
-	}
+	fields := UserSession(r)
 
 	err := a.auth.Logout(r.Context(), fields)
 	if err != nil {
-		writeJSON(w, 500, err)
+		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 
 	cookie := http.Cookie{
-		Name:     "exampleCookie",
+		Name:     cookieName,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
@@ -84,14 +77,11 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) profile(w http.ResponseWriter, r *http.Request) {
-	fields, ok := r.Context().Value(session{}).(model.UserSession)
-	if !ok {
-		fields = model.UserSession{}
-	}
+	fields := UserSession(r)
 
 	u, err := a.auth.CurrentUser(r.Context(), fields.UserID)
 	if err != nil {
-		writeJSON(w, 500, err)
+		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 

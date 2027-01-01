@@ -352,7 +352,7 @@ INSERT INTO comment_vote (commentID, userID, value) VALUES
 -- ==========================================
 
 INSERT INTO auth_session
-(jwt, userID, createdAt, expiredAt, revokedAt)
+(jwt, userID, createdAt, expiresAt, revokedAt)
 VALUES
 ('11111111-1111-4111-8111-111111111111', 1,
  NOW() - INTERVAL '2 days', NOW() + INTERVAL '5 days', NULL),

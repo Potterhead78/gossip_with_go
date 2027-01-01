@@ -92,3 +92,48 @@ func (a *Auth) Logout(ctx context.Context, p model.UserSession) error {
 func (a *Auth) CurrentUser(ctx context.Context, userID int) (model.User, error) {
 	return a.store.UserByID(ctx, userID)
 }
+
+func (a *Auth) Authenticate(ctx context.Context, raw string) error {
+	claims := &jwt.RegisteredClaims{}
+	token, err := jwt.ParseWithClaims(
+		raw,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, errors.New("unexpected signing method")
+			}
+
+			return a.key, nil
+		},
+		jwt.WithValidMethods([]string{"HS256"}),
+		jwt.WithIssuer("gossip"),
+		jwt.WithAudience("user"),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+	)
+
+	if err != nil || !token.Valid || claims.ID == "" {
+		return errors.New("You are not authenticated")
+	}
+
+	parsedID, err := strconv.ParseInt(claims.Subject, 10, 32)
+	if err != nil || parsedID < 1 {
+		return errors.New("You are not authenticated")
+	}
+
+	id := int(parsedID)
+	_, err = uuid.Parse(claims.ID)
+	if err != nil {
+		return errors.New("You are not authenticated")
+	}
+
+	active, err := a.store.SessionActive(ctx, claims.ID, id)
+	if err != nil {
+		return err
+	}
+	if !active {
+		return errors.New("You are not authenticated")
+	}
+
+	return nil
+}
